@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from enum import StrEnum
+import ntpath
 from typing import Iterable
 
 
@@ -34,6 +35,7 @@ class DlpRule:
     action: DlpAction
     priority: int = 0
     destination: str | None = None
+    approved_destination_required: bool = False
     enabled: bool = True
 
 
@@ -58,13 +60,14 @@ def evaluate_transfer(
     channel: SharingChannel,
     destination: str,
     rules: Iterable[DlpRule],
+    approved_destinations: Iterable[str] = (),
 ) -> DlpDecision:
     """Select the highest-priority matching rule, breaking ties toward restriction.
 
     A missing applicable policy denies the transfer request as a policy decision. This
     result is advisory until connected to a supported enforcement control point.
     """
-    normalized_destination = destination.strip().casefold()
+    normalized_destination = normalize_destination(destination)
     matches = [
         rule
         for rule in rules
@@ -84,8 +87,40 @@ def evaluate_transfer(
         matches,
         key=lambda rule: (rule.priority, rule.destination is not None, _RESTRICTIVENESS[rule.action]),
     )
+    if (
+        selected.action == DlpAction.ALLOW
+        and selected.approved_destination_required
+        and normalized_destination not in {normalize_destination(item) for item in approved_destinations}
+    ):
+        return DlpDecision(
+            action=DlpAction.REQUIRE_APPROVAL,
+            rule_id=selected.rule_id,
+            reason=f"Policy {selected.rule_id} requires an approved destination or an explicit approval.",
+        )
     return DlpDecision(
         action=selected.action,
         rule_id=selected.rule_id,
         reason=f"Policy {selected.rule_id} matched {classification.value} data on {channel.value}.",
     )
+
+
+def normalize_destination(value: str) -> str:
+    if any(not char.isprintable() for char in value):
+        raise ValueError("destination must contain printable characters")
+    normalized = value.strip().casefold()
+    if not normalized or len(normalized) > 512:
+        raise ValueError("destination must be 1–512 printable characters")
+    return normalized
+
+
+def normalize_resource_key(value: str) -> str:
+    """Normalize a monitored Windows path while rejecting whole-drive/UNC scopes."""
+    if any(not char.isprintable() for char in value):
+        raise ValueError("resource_key must contain printable characters")
+    value = value.strip()
+    if len(value) > 1024 or len(value) < 4 or value[1:3] != ":\\" or not ntpath.isabs(value):
+        raise ValueError("resource_key must be an absolute, drive-based Windows path")
+    normalized = ntpath.normcase(ntpath.normpath(value))
+    if len(normalized) == 3 and normalized[1:3] == ":\\":
+        raise ValueError("resource_key must identify a scoped path, not a drive root")
+    return normalized

@@ -10,6 +10,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     SmallInteger,
     String,
     UniqueConstraint,
@@ -148,6 +149,157 @@ class EndpointEvent(Base):
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     payload: Mapped[dict] = mapped_column(JSONB, nullable=False)
+
+
+class FileClassification(Base):
+    __tablename__ = "file_classifications"
+    __table_args__ = (
+        UniqueConstraint("device_id", "resource_key", name="uq_file_classification_device_resource"),
+        CheckConstraint(
+            "classification IN ('PUBLIC', 'INTERNAL', 'CONFIDENTIAL', 'HIGHLY_CONFIDENTIAL')",
+            name="ck_file_classifications_value",
+        ),
+        CheckConstraint("sha256 IS NULL OR sha256 ~ '^[0-9a-fA-F]{64}$'", name="ck_file_classifications_sha256"),
+        Index("ix_file_classifications_classification", "classification"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    device_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("devices.id", ondelete="RESTRICT"), nullable=False)
+    resource_key: Mapped[str] = mapped_column(String(1024), nullable=False)
+    sha256: Mapped[str | None] = mapped_column(String(64))
+    classification: Mapped[str] = mapped_column(String(24), nullable=False)
+    created_by_subject: Mapped[str] = mapped_column(String(255), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class DlpPolicy(Base):
+    __tablename__ = "dlp_policies"
+    __table_args__ = (
+        CheckConstraint(
+            "classification IN ('PUBLIC', 'INTERNAL', 'CONFIDENTIAL', 'HIGHLY_CONFIDENTIAL')",
+            name="ck_dlp_policies_classification",
+        ),
+        CheckConstraint("channel IN ('USB', 'CLOUD', 'EMAIL', 'EXTERNAL_SHARE', 'OTHER')", name="ck_dlp_policies_channel"),
+        CheckConstraint("action IN ('ALLOW', 'REQUIRE_APPROVAL', 'DENY')", name="ck_dlp_policies_action"),
+        CheckConstraint("priority BETWEEN -100000 AND 100000", name="ck_dlp_policies_priority"),
+        Index("ix_dlp_policies_match", "classification", "channel", "enabled", "priority"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(String(160), unique=True, nullable=False)
+    classification: Mapped[str] = mapped_column(String(24), nullable=False)
+    channel: Mapped[str] = mapped_column(String(24), nullable=False)
+    action: Mapped[str] = mapped_column(String(24), nullable=False)
+    priority: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    destination: Mapped[str | None] = mapped_column(String(512))
+    approved_destination_required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
+    created_by_subject: Mapped[str] = mapped_column(String(255), nullable=False)
+    updated_by_subject: Mapped[str] = mapped_column(String(255), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ApprovedDestination(Base):
+    __tablename__ = "approved_destinations"
+    __table_args__ = (
+        UniqueConstraint("channel", "destination_key", name="uq_approved_destination_channel_key"),
+        CheckConstraint("channel IN ('USB', 'CLOUD', 'EMAIL', 'EXTERNAL_SHARE', 'OTHER')", name="ck_approved_destinations_channel"),
+        Index("ix_approved_destinations_enabled", "enabled", "expires_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    channel: Mapped[str] = mapped_column(String(24), nullable=False)
+    destination_key: Mapped[str] = mapped_column(String(512), nullable=False)
+    display_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
+    approved_by_subject: Mapped[str] = mapped_column(String(255), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class FileSharingEvent(Base):
+    __tablename__ = "file_sharing_events"
+    __table_args__ = (
+        UniqueConstraint("device_id", "source_request_id", name="uq_file_sharing_source_request"),
+        CheckConstraint(
+            "classification IS NULL OR classification IN ('PUBLIC', 'INTERNAL', 'CONFIDENTIAL', 'HIGHLY_CONFIDENTIAL')",
+            name="ck_file_sharing_events_classification",
+        ),
+        CheckConstraint("channel IN ('USB', 'CLOUD', 'EMAIL', 'EXTERNAL_SHARE', 'OTHER')", name="ck_file_sharing_events_channel"),
+        CheckConstraint("decision IN ('ALLOW', 'REQUIRE_APPROVAL', 'DENY')", name="ck_file_sharing_events_decision"),
+        CheckConstraint("enforcement_status = 'NOT_ENFORCED'", name="ck_file_sharing_events_enforcement_status"),
+        Index("ix_file_sharing_events_time", "evaluated_at"),
+        Index("ix_file_sharing_events_device_time", "device_id", "evaluated_at"),
+        Index("ix_file_sharing_events_classification_time", "classification", "evaluated_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    source_request_id: Mapped[str] = mapped_column(String(160), nullable=False)
+    device_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("devices.id", ondelete="RESTRICT"), nullable=False)
+    employee_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("employees.id", ondelete="SET NULL"))
+    resource_key: Mapped[str] = mapped_column(String(1024), nullable=False)
+    classification: Mapped[str | None] = mapped_column(String(24))
+    channel: Mapped[str] = mapped_column(String(24), nullable=False)
+    destination_key: Mapped[str] = mapped_column(String(512), nullable=False)
+    policy_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("dlp_policies.id", ondelete="SET NULL"))
+    approval_request_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey(
+            "sharing_approval_requests.id",
+            name="fk_file_sharing_approval_request",
+            ondelete="SET NULL",
+            use_alter=True,
+            deferrable=True,
+            initially="DEFERRED",
+        )
+    )
+    assessment_type: Mapped[str] = mapped_column(String(32), nullable=False, default="pre_transfer_evaluation", server_default="pre_transfer_evaluation")
+    decision: Mapped[str] = mapped_column(String(24), nullable=False)
+    reason: Mapped[str] = mapped_column(String(512), nullable=False)
+    enforcement_status: Mapped[str] = mapped_column(String(24), nullable=False, default="NOT_ENFORCED", server_default="NOT_ENFORCED")
+    request_subject: Mapped[str] = mapped_column(String(255), nullable=False)
+    evaluated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class SharingApprovalRequest(Base):
+    __tablename__ = "sharing_approval_requests"
+    __table_args__ = (
+        UniqueConstraint("sharing_event_id", name="uq_sharing_approval_event"),
+        CheckConstraint("status IN ('pending', 'approved', 'denied', 'expired')", name="ck_sharing_approval_status"),
+        Index("ix_sharing_approval_status_time", "status", "requested_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    sharing_event_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("file_sharing_events.id", ondelete="RESTRICT"), nullable=False)
+    requester_subject: Mapped[str] = mapped_column(String(255), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending", server_default="pending")
+    justification: Mapped[str | None] = mapped_column(String(1000))
+    reviewer_subject: Mapped[str | None] = mapped_column(String(255))
+    decision_reason: Mapped[str | None] = mapped_column(String(500))
+    requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class SecurityAlert(Base):
+    __tablename__ = "security_alerts"
+    __table_args__ = (
+        CheckConstraint("risk_level IN ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL')", name="ck_security_alerts_risk"),
+        CheckConstraint("status IN ('open', 'investigating', 'resolved')", name="ck_security_alerts_status"),
+        Index("ix_security_alerts_status_time", "status", "occurred_at"),
+        Index("ix_security_alerts_device_time", "device_id", "occurred_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    alert_type: Mapped[str] = mapped_column(String(100), nullable=False)
+    risk_level: Mapped[str] = mapped_column(String(16), nullable=False)
+    employee_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("employees.id", ondelete="SET NULL"))
+    device_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("devices.id", ondelete="RESTRICT"), nullable=False)
+    sharing_event_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("file_sharing_events.id", ondelete="SET NULL"))
+    description: Mapped[str] = mapped_column(String(512), nullable=False)
+    recommended_response: Mapped[str] = mapped_column(String(512), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="open", server_default="open")
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class AuditChainHead(Base):

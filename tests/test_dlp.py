@@ -6,6 +6,8 @@ from sentinel.dlp import (
     DlpRule,
     SharingChannel,
     evaluate_transfer,
+    normalize_destination,
+    normalize_resource_key,
 )
 
 
@@ -55,6 +57,41 @@ class DlpEvaluationTests(unittest.TestCase):
         )
         self.assertEqual(decision.rule_id, "deny")
         self.assertEqual(decision.action, DlpAction.DENY)
+
+    def test_policy_can_require_registered_destination(self) -> None:
+        rule = DlpRule(
+            "registered-only",
+            Classification.INTERNAL,
+            SharingChannel.CLOUD,
+            DlpAction.ALLOW,
+            approved_destination_required=True,
+        )
+        unregistered = evaluate_transfer(
+            classification=Classification.INTERNAL,
+            channel=SharingChannel.CLOUD,
+            destination="Example Drive",
+            rules=[rule],
+        )
+        registered = evaluate_transfer(
+            classification=Classification.INTERNAL,
+            channel=SharingChannel.CLOUD,
+            destination="Example Drive",
+            rules=[rule],
+            approved_destinations=["example drive"],
+        )
+        self.assertEqual(unregistered.action, DlpAction.REQUIRE_APPROVAL)
+        self.assertEqual(registered.action, DlpAction.ALLOW)
+
+    def test_destination_normalization_is_case_insensitive_and_bounded(self) -> None:
+        self.assertEqual(normalize_destination("  Partner@Example.org "), "partner@example.org")
+        with self.assertRaises(ValueError):
+            normalize_destination("\n")
+
+    def test_resource_key_requires_a_scoped_absolute_drive_path(self) -> None:
+        self.assertEqual(normalize_resource_key("C:\\Sensitive\\Report.docx"), "c:\\sensitive\\report.docx")
+        for invalid in ("C:\\", "\\\\server\\share\\file.txt", "relative\\file.txt", "C:\\bad\nname.txt"):
+            with self.subTest(path=invalid), self.assertRaises(ValueError):
+                normalize_resource_key(invalid)
 
 
 if __name__ == "__main__":

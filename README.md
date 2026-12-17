@@ -16,9 +16,10 @@ Implemented in this increment:
 - PostgreSQL SQLAlchemy foundation models and Alembic migrations for departments, employees, domain identities, roles, sessions, devices, endpoint events, authentication records, and append-only hash-chain audit records.
 - Pure SHA-256 hash-chain verification helper and unit tests.
 - Deterministic DLP rule evaluation with fail-closed behavior when no policy matches; output is explicitly advisory and never says a transfer was blocked.
+- Persisted DLP classifications, policy and approved-destination administration, pre-transfer assessment records, approval review, and alerts for denied assessments. Assessment events are immutable and report `NOT_ENFORCED` because no transfer control point is integrated.
 - API contract and initial backend setup guide.
 
-Not implemented yet: IdP login UI, employee/domain-account and device provisioning workflows, IdP failure-event import, signed agent updates and dedicated offline-agent alerts, persistent DLP policy administration, supported transfer enforcement, approval workflows, alert and case management, evidence custody/export, dashboards, reporting, and production operations. The agent's Windows collection requires approved audit policy/SACL configuration and has not been validated against a managed company endpoint.
+Not implemented yet: IdP login UI, employee/domain-account and device provisioning workflows, IdP failure-event import, signed agent updates and dedicated offline-agent alerts, supported transfer enforcement, broader alert and case management, evidence custody/export, dashboards, reporting, and production operations. The agent's Windows collection requires approved audit policy/SACL configuration and has not been validated against a managed company endpoint. DLP evaluation and recorded approvals do not block a file transfer.
 
 ## Start locally
 

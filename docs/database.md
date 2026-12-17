@@ -20,16 +20,15 @@ erDiagram
   EMPLOYEES ||--o{ ENDPOINT_EVENTS : performs
   ENDPOINT_EVENTS ||--o| FILE_ACTIVITY : details
   ENDPOINT_EVENTS ||--o| APPLICATION_ACTIVITY : details
-  FILE_CLASSIFICATIONS ||--o{ FILE_ACTIVITY : classifies
-  DLP_POLICIES ||--o{ SECURITY_ALERTS : triggers
+  DEVICES ||--o{ FILE_CLASSIFICATIONS : scopes
+  DLP_POLICIES ||--o{ FILE_SHARING_EVENTS : evaluates
+  FILE_SHARING_EVENTS ||--o{ SECURITY_ALERTS : triggers
   EMPLOYEES ||--o{ SECURITY_ALERTS : concerns
   DEVICES ||--o{ SECURITY_ALERTS : concerns
   FORENSIC_CASES ||--o{ FORENSIC_EVIDENCE : contains
   ENDPOINT_EVENTS ||--o{ FORENSIC_EVIDENCE : supports
   FORENSIC_EVIDENCE ||--o{ EVIDENCE_CUSTODY : tracks
-  APPROVED_DESTINATIONS ||--o{ FILE_SHARING_EVENTS : destination
-  EMPLOYEES ||--o{ SHARING_APPROVAL_REQUESTS : requests
-  FILE_SHARING_EVENTS ||--o{ SHARING_APPROVAL_REQUESTS : reviewed
+  FILE_SHARING_EVENTS ||--o| SHARING_APPROVAL_REQUESTS : may_require
 ```
 
 ## Planned normalized tables
@@ -39,9 +38,9 @@ erDiagram
 | Identity and RBAC | `departments`, `employees`, `domain_accounts`, `roles`, `permissions`, `employee_roles`, `role_permissions` |
 | Devices and sessions | `devices`, `monitoring_agent_status`, `employee_sessions`, `authentication_logs`, `otp_verification_logs` (metadata only; preferably IdP outcome reference) |
 | Telemetry | `endpoint_events`, `file_activity`, `application_activity` |
-| DLP | `file_classifications`, `file_access_permissions`, `dlp_policies`, `file_sharing_events`, `approved_destinations`, `sharing_approval_requests` |
+| DLP | `file_classifications`, `dlp_policies`, `file_sharing_events`, `approved_destinations`, `sharing_approval_requests` |
 | Response | `security_alerts`, `forensic_cases`, `forensic_evidence`, `evidence_chain_of_custody`, `administrator_audit_logs` |
 
 All events preserve source timestamps separately from server-received timestamps. External IdP event details are references/metadata, not credentials. Event payload schemas are versioned and bounded. Retention and partitioning must be set from approved organizational policy before production rollout.
 
-Migrations `0001` and `0002` cover the foundation plus external domain-account mapping, authentication outcomes, and employee sessions. The remaining tables are staged in the roadmap and must be added with follow-on migrations before their APIs are enabled.
+Migrations `0001` and `0002` cover the foundation plus external domain-account mapping, authentication outcomes, and employee sessions. Migration `0003` adds DLP classifications, policies, destinations, immutable evaluation events, approval requests, and alerts. The evaluation-event/approval-request reference is deferred so both can be committed atomically. These records describe recommendations and reviews; they do not enforce or verify a transfer block.

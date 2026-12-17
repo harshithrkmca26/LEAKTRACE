@@ -3,6 +3,7 @@
 from fastapi import FastAPI, HTTPException
 from sqlalchemy import text
 
+from sentinel.api.dlp import router as dlp_router
 from sentinel.api.events import router as events_router
 from sentinel.api.sessions import router as sessions_router
 from sentinel.config import settings
@@ -14,6 +15,7 @@ app = FastAPI(
 )
 app.include_router(events_router, prefix=settings.api_prefix)
 app.include_router(sessions_router, prefix=settings.api_prefix)
+app.include_router(dlp_router, prefix=settings.api_prefix)
 
 
 @app.get("/health/live", tags=["health"])

@@ -50,3 +50,18 @@ Protected administrator API routes require `X-Sentinel-Session`, and the session
 - `503`: required integration is not configured or database is unavailable.
 
 The API does not expose login/password or OTP verification endpoints. User authentication and MFA occur at the configured enterprise IdP.
+
+## Data loss prevention assessments
+
+Administrator routes below require a human OIDC token with the trusted `security_admin` role and an active `X-Sentinel-Session`.
+
+- `PUT /api/v1/dlp/classifications/{device_id}` — assign or update a classification for an exact absolute Windows path on an enrolled device. An optional SHA-256 is recorded as supplied metadata; the API does not read the file to verify it.
+- `GET /api/v1/dlp/classifications/{device_id}` — list classifications for a device.
+- `GET`, `POST /api/v1/dlp/policies` and `PUT /api/v1/dlp/policies/{policy_id}` — view, create, and replace policy rules. A missing classification or missing matching policy fails closed to `DENY`.
+- `GET`, `POST /api/v1/dlp/destinations` and `POST /api/v1/dlp/destinations/{destination_id}/disable` — manage approved channel/destination pairs. Expired or disabled destinations do not satisfy policies that require a registered destination.
+- `GET /api/v1/dlp/approvals/pending` — list pending approval requests.
+- `POST /api/v1/dlp/approvals/{approval_id}/decision` — approve or deny a pending request with a required reason. A decision is bound to the device, resource, classification, channel, destination, and currently selected policy.
+- `GET /api/v1/dlp/alerts` — view alerts created for denied assessments.
+- `POST /api/v1/dlp/evaluations` — device token with `client_type=device`, UUID `device_id`, and `endpoint:write` scope submits a pre-transfer evaluation. `source_request_id` is idempotent per device; identical retries return the original recorded result, while reuse with changed request data returns `409`. `REQUIRE_APPROVAL` creates a 24-hour pending request. A later evaluation may include that `approval_id` to get its reviewed recommendation.
+
+Every evaluation is stored as an immutable `file_sharing_events` record with `assessment_type=pre_transfer_evaluation` and `enforcement_status=NOT_ENFORCED`. The API records a recommendation and approval workflow; it does not inspect, perform, prevent, or confirm a transfer. Do not interpret `ALLOW` or `DENY` as proof that a transfer proceeded or was blocked. Resource paths are retained in the classification and assessment tables for matching and review; audit-chain entries retain hashes instead of the path and destination values.
