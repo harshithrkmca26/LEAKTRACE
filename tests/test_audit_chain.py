@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import unittest
 
 from sentinel.audit_chain import ZERO_HASH, hash_entry, verify_chain
@@ -43,6 +43,14 @@ class AuditChainTests(unittest.TestCase):
     def test_naive_timestamps_are_rejected(self) -> None:
         with self.assertRaises(ValueError):
             hash_entry(ZERO_HASH, datetime(2026, 12, 17, 10, 30), None, "audit.test", {})
+
+    def test_equivalent_timezone_offsets_produce_the_same_hash(self) -> None:
+        utc_timestamp = datetime(2026, 12, 17, 10, 30, tzinfo=timezone.utc)
+        offset_timestamp = datetime(2026, 12, 17, 16, 0, tzinfo=timezone(timedelta(hours=5, minutes=30)))
+        self.assertEqual(
+            hash_entry(ZERO_HASH, utc_timestamp, "actor", "audit.test", {}),
+            hash_entry(ZERO_HASH, offset_timestamp, "actor", "audit.test", {}),
+        )
 
 
 if __name__ == "__main__":

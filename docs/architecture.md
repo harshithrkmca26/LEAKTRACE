@@ -23,7 +23,7 @@ flowchart LR
 - **Endpoint agent:** visible Windows Service and foreground troubleshooting mode; reads allowlisted Windows Security events, applies an additional configured-root filter to file events, authenticates with an mTLS-issued device token, and accepts no remote commands. Managed enrollment, signed updates, and a dedicated health dashboard remain future work.
 - **PostgreSQL:** normalized operational records and immutable event/evidence metadata. Production must use managed credentials, TLS, encrypted backups, retention jobs, and restricted DB roles.
 - **DLP enforcement (future phase):** policy evaluation plus vendor-supported endpoint, email, or cloud controls. A detection record is never labeled blocked unless an enforcement adapter returns verifiable success.
-- **Forensics (future phase):** immutable source-event references, evidence hashes, case assignment, and custody actions. Evidence access and export are audited.
+- **Forensics (partially implemented):** case assignments scope investigators; endpoint event snapshots and evidence manifests are immutable; custody entries are hash chained; evidence views and JSON manifest exports are audited. External object storage and byte-level verification remain future work.
 
 ## Authentication flow
 

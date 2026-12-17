@@ -17,9 +17,10 @@ Implemented in this increment:
 - Pure SHA-256 hash-chain verification helper and unit tests.
 - Deterministic DLP rule evaluation with fail-closed behavior when no policy matches; output is explicitly advisory and never says a transfer was blocked.
 - Persisted DLP classifications, policy and approved-destination administration, pre-transfer assessment records, approval review, and alerts for denied assessments. Assessment events are immutable and report `NOT_ENFORCED` because no transfer control point is integrated.
+- Scoped forensic cases with assigned-investigator access, immutable evidence manifests, endpoint-event snapshots, per-evidence hash-chained custody history, integrity checks, access auditing, and JSON manifest export.
 - API contract and initial backend setup guide.
 
-Not implemented yet: IdP login UI, employee/domain-account and device provisioning workflows, IdP failure-event import, signed agent updates and dedicated offline-agent alerts, supported transfer enforcement, broader alert and case management, evidence custody/export, dashboards, reporting, and production operations. The agent's Windows collection requires approved audit policy/SACL configuration and has not been validated against a managed company endpoint. DLP evaluation and recorded approvals do not block a file transfer.
+Not implemented yet: IdP login UI, employee/domain-account and device provisioning workflows, IdP failure-event import, signed agent updates and dedicated offline-agent alerts, supported transfer enforcement, broad SOC dashboards and reporting, external evidence-object storage and binary upload/download, PDF/CSV forensic exports, and production operations. The agent's Windows collection requires approved audit policy/SACL configuration and has not been validated against a managed company endpoint. DLP evaluation and recorded approvals do not block a file transfer. Forensic external-file references are metadata only; the API reports that referenced file bytes were not verified or included in exports.
 
 ## Start locally
 
@@ -39,4 +40,4 @@ See [docs/deployment.md](docs/deployment.md) for environment configuration and d
 
 ## Checks
 
-Run the unit suite with `python -m pytest`. The tests cover audit hashing, DLP policy precedence, role/scope authorization, Windows event mapping, monitored-path filtering, checkpoint persistence, and mocked log-reader behavior. Database integration, live IdP verification, and service installation are not tested in this workspace.
+Run the unit suite with `python -m pytest`. The tests cover audit and evidence-chain hashing, DLP policy precedence, role/scope authorization, Windows event mapping, monitored-path filtering, checkpoint persistence, and mocked log-reader behavior. Database integration, live IdP verification, and service installation are not tested in this workspace.

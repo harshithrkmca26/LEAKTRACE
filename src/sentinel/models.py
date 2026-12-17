@@ -302,6 +302,100 @@ class SecurityAlert(Base):
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class ForensicCase(Base):
+    __tablename__ = "forensic_cases"
+    __table_args__ = (
+        CheckConstraint("status IN ('open', 'investigating', 'closed')", name="ck_forensic_cases_status"),
+        CheckConstraint("severity IN ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL')", name="ck_forensic_cases_severity"),
+        Index("ix_forensic_cases_status_created", "status", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    case_number: Mapped[str] = mapped_column(String(32), unique=True, nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str] = mapped_column(String(2000), nullable=False, default="", server_default="")
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="open", server_default="open")
+    severity: Mapped[str] = mapped_column(String(16), nullable=False, default="MEDIUM", server_default="MEDIUM")
+    created_by_subject: Mapped[str] = mapped_column(String(255), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ForensicCaseAssignment(Base):
+    __tablename__ = "forensic_case_assignments"
+    __table_args__ = (
+        UniqueConstraint("case_id", "employee_id", name="uq_forensic_case_assignment"),
+        Index("ix_forensic_case_assignments_employee_active", "employee_id", "revoked_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("forensic_cases.id", ondelete="RESTRICT"), nullable=False)
+    employee_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("employees.id", ondelete="RESTRICT"), nullable=False)
+    assigned_by_subject: Mapped[str] = mapped_column(String(255), nullable=False)
+    assigned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ForensicEvidence(Base):
+    __tablename__ = "forensic_evidence"
+    __table_args__ = (
+        CheckConstraint(
+            "evidence_type IN ('endpoint_event_snapshot', 'file_reference', 'other_reference')",
+            name="ck_forensic_evidence_type",
+        ),
+        CheckConstraint(
+            "integrity_scope IN ('manifest_only', 'reference_only')",
+            name="ck_forensic_evidence_integrity_scope",
+        ),
+        CheckConstraint(
+            "original_file_sha256 IS NULL OR original_file_sha256 ~ '^[0-9a-fA-F]{64}$'",
+            name="ck_forensic_evidence_original_hash",
+        ),
+        CheckConstraint("manifest_sha256 ~ '^[0-9a-f]{64}$'", name="ck_forensic_evidence_manifest_hash"),
+        Index("ix_forensic_evidence_case_collected", "case_id", "collected_at"),
+        Index("ix_forensic_evidence_device_collected", "source_device_id", "collected_at"),
+        Index("ix_forensic_evidence_event", "source_event_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("forensic_cases.id", ondelete="RESTRICT"), nullable=False)
+    source_event_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("endpoint_events.id", ondelete="RESTRICT"))
+    source_device_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("devices.id", ondelete="RESTRICT"), nullable=False)
+    employee_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("employees.id", ondelete="SET NULL"))
+    evidence_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    source_reference: Mapped[str] = mapped_column(String(1024), nullable=False)
+    original_file_sha256: Mapped[str | None] = mapped_column(String(64))
+    manifest: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    manifest_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    integrity_scope: Mapped[str] = mapped_column(String(24), nullable=False)
+    collected_by_subject: Mapped[str] = mapped_column(String(255), nullable=False)
+    collected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    original_occurred_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class EvidenceCustodyEntry(Base):
+    __tablename__ = "evidence_chain_of_custody"
+    __table_args__ = (
+        UniqueConstraint("evidence_id", "sequence", name="uq_evidence_custody_sequence"),
+        UniqueConstraint("entry_hash", name="uq_evidence_custody_hash"),
+        CheckConstraint("sequence >= 1", name="ck_evidence_custody_sequence"),
+        CheckConstraint("previous_hash ~ '^[0-9a-f]{64}$'", name="ck_evidence_custody_previous_hash"),
+        CheckConstraint("entry_hash ~ '^[0-9a-f]{64}$'", name="ck_evidence_custody_entry_hash"),
+        Index("ix_evidence_custody_evidence_time", "evidence_id", "occurred_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    evidence_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("forensic_evidence.id", ondelete="RESTRICT"), nullable=False)
+    sequence: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    previous_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    entry_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    actor_subject: Mapped[str] = mapped_column(String(255), nullable=False)
+    action: Mapped[str] = mapped_column(String(80), nullable=False)
+    payload: Mapped[dict] = mapped_column(JSONB, nullable=False)
+
+
 class AuditChainHead(Base):
     __tablename__ = "audit_chain_head"
     __table_args__ = (CheckConstraint("id = 1", name="ck_audit_chain_head_singleton"),)

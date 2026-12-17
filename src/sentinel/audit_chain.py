@@ -1,6 +1,6 @@
 """Pure functions for a tamper-evident, ordered SHA-256 audit chain."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 import hashlib
 import json
 from typing import Any, Iterable
@@ -30,7 +30,7 @@ def hash_entry(
     if occurred_at.tzinfo is None or occurred_at.utcoffset() is None:
         raise ValueError("occurred_at must include a timezone")
     body = {
-        "occurred_at": occurred_at.isoformat(),
+        "occurred_at": occurred_at.astimezone(timezone.utc).isoformat(),
         "actor_subject": actor_subject,
         "action": action,
         "payload": payload,

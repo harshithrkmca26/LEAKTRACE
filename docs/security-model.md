@@ -15,6 +15,8 @@
 - Preserve source and receive timestamps separately.
 - Use TLS for API/database connections and encrypted managed secrets/backups in deployment.
 - Hash-chain audit entries in transaction order. Restrict database update/delete privileges and add an independent immutable anchor in production.
+- Evidence records and custody entries are append-only at the database layer. Each manifest has a canonical SHA-256 digest, and each evidence object has its own custody hash chain. Case access is restricted to assigned investigators or security administrators and is audited.
+- External file references and their submitted hashes are not byte-verified; JSON exports include manifests and custody metadata, never the referenced artifact bytes. A database-local hash chain needs independent external anchoring before it can provide stronger tamper evidence against database administrators.
 - Define retention before collection and audit evidence access/export.
 
 ## Monitoring boundaries

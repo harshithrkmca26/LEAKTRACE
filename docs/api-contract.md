@@ -65,3 +65,19 @@ Administrator routes below require a human OIDC token with the trusted `security
 - `POST /api/v1/dlp/evaluations` — device token with `client_type=device`, UUID `device_id`, and `endpoint:write` scope submits a pre-transfer evaluation. `source_request_id` is idempotent per device; identical retries return the original recorded result, while reuse with changed request data returns `409`. `REQUIRE_APPROVAL` creates a 24-hour pending request. A later evaluation may include that `approval_id` to get its reviewed recommendation.
 
 Every evaluation is stored as an immutable `file_sharing_events` record with `assessment_type=pre_transfer_evaluation` and `enforcement_status=NOT_ENFORCED`. The API records a recommendation and approval workflow; it does not inspect, perform, prevent, or confirm a transfer. Do not interpret `ALLOW` or `DENY` as proof that a transfer proceeded or was blocked. Resource paths are retained in the classification and assessment tables for matching and review; audit-chain entries retain hashes instead of the path and destination values.
+
+## Forensic cases and evidence
+
+All forensic routes require a valid human token and active `X-Sentinel-Session`. `security_admin` can manage all cases. `forensic_investigator` can list and act only on cases assigned to the employee mapped from the token issuer and subject. Denied role and case-scope attempts are recorded in the audit chain.
+
+- `POST /api/v1/forensics/cases` — security administrator creates a case and may assign up to 20 active, provisioned employees. The assignee also needs the `forensic_investigator` role claim to access it.
+- `GET /api/v1/forensics/cases` and `GET /api/v1/forensics/cases/{case_id}` — list all cases for security administrators or assigned cases for investigators; every case view is audited.
+- `PATCH /api/v1/forensics/cases/{case_id}/status` — update an accessible case to `open`, `investigating`, or `closed`. Closed cases cannot be reopened.
+- `POST /api/v1/forensics/cases/{case_id}/assignments` and `DELETE /api/v1/forensics/cases/{case_id}/assignments/{employee_id}` — security administrators assign or revoke an investigator.
+- `POST /api/v1/forensics/cases/{case_id}/evidence` — collect an `endpoint_event_snapshot`, `file_reference`, or `other_reference`. Event snapshots copy the immutable endpoint event into a canonical manifest. External references store metadata and a supplied SHA-256 claim only; this API does not upload or read the referenced file.
+- `GET /api/v1/forensics/cases/{case_id}/evidence` and `GET /api/v1/forensics/evidence/{evidence_id}` — return scoped evidence metadata and manifest. Every evidence view is recorded in that evidence's custody chain and the global audit chain.
+- `GET /api/v1/forensics/evidence/{evidence_id}/custody` — return custody entries and the chain check.
+- `POST /api/v1/forensics/evidence/{evidence_id}/verify` — verify the stored manifest digest, its referenced immutable endpoint event (when present), and the custody hash chain. A `reference_only` result never verifies external artifact bytes.
+- `GET /api/v1/forensics/cases/{case_id}/export` — return a case-scoped JSON manifest package with evidence manifests and custody history. The package reports if its evidence list was truncated by the requested limit. Binary artifacts are not included. The package digest is also recorded in the global audit chain.
+
+Evidence records and custody entries are append-only at the database layer. The export digest is a checksum anchored in SENTINEL's database audit chain; no external signing or independent timestamp authority is configured yet.
