@@ -20,7 +20,7 @@ flowchart LR
 
 - **Identity provider:** authoritative employee identity, domain federation, MFA, account disablement, and user-session policy. SENTINEL validates signed access tokens; it does not handle employee passwords or generate a parallel OTP factor.
 - **API:** validates issuer, audience, signature, expiry, role/scope, schema, and device identity; applies authorization in backend routes; persists events and admin actions transactionally.
-- **Endpoint agent (future phase):** visible service on enrolled company-owned Windows endpoints; reads only explicitly configured Windows event channels and monitored paths; sends signed/authenticated telemetry; accepts no arbitrary remote commands.
+- **Endpoint agent:** visible Windows Service and foreground troubleshooting mode; reads allowlisted Windows Security events, applies an additional configured-root filter to file events, authenticates with an mTLS-issued device token, and accepts no remote commands. Managed enrollment, signed updates, and a dedicated health dashboard remain future work.
 - **PostgreSQL:** normalized operational records and immutable event/evidence metadata. Production must use managed credentials, TLS, encrypted backups, retention jobs, and restricted DB roles.
 - **DLP enforcement (future phase):** policy evaluation plus vendor-supported endpoint, email, or cloud controls. A detection record is never labeled blocked unless an enforcement adapter returns verifiable success.
 - **Forensics (future phase):** immutable source-event references, evidence hashes, case assignment, and custody actions. Evidence access and export are audited.

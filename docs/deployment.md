@@ -1,6 +1,6 @@
 # Initial backend setup
 
-This guide covers only the backend foundation. It is not a production deployment guide for Windows monitoring or DLP; those modules are not implemented yet.
+This guide covers the backend foundation only. See [windows-agent.md](windows-agent.md) for the agent build's scope and setup. Neither guide is a production rollout approval or DLP deployment guide.
 
 ## Requirements
 

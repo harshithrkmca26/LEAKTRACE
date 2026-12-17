@@ -19,10 +19,10 @@
 
 ## Monitoring boundaries
 
-The intended endpoint service must be visible, documented, limited to enrolled company-owned Windows devices and authorized company resources, and removable by administrators. It must not collect keystrokes, screenshots, personal messages, or activity outside configured scope. This repository currently contains no Windows collection agent and therefore makes no claim that endpoint activity is being monitored.
+The implemented Windows service is visible and limited to allowlisted Security events. File events are transmitted only for configured monitored roots. It must be installed only on enrolled company-owned devices under an approved monitoring notice. It does not collect keystrokes, screenshots, personal messages, command lines, or activity outside configured scope. No managed company endpoint is configured in this workspace, so there is no claim that company activity is currently being monitored.
 
 ## Operational controls not yet implemented
 
-Rate limiting, CSRF/session-cookie controls, API gateway/WAF policy, secret rotation, dependency scanning, backup encryption, external audit anchoring, SIEM forwarding, agent code signing, Windows service packaging, retention enforcement, and production threat-model review remain release requirements.
+Rate limiting, CSRF/session-cookie controls, API gateway/WAF policy, secret rotation, dependency scanning, backup encryption, external audit anchoring, SIEM forwarding, signed agent packaging/update verification, retention enforcement, and production threat-model review remain release requirements.
 
 IdP token-signature failures are rejected before session creation. This increment records only verified session-start outcomes; provider-side failed password/MFA attempts still need an authorized IdP log integration. Employee/domain-account provisioning is not exposed as an API yet, so mappings must be created through an approved administrative process before users can start sessions.

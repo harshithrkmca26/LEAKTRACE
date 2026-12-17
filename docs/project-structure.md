@@ -12,26 +12,34 @@ LEAKTRACE/
 │   ├── repository-audit.md
 │   ├── roadmap.md
 │   ├── security-model.md
-│   └── deployment.md
+│   ├── deployment.md
+│   └── windows-agent.md
 ├── migrations/
 │   ├── env.py
 │   └── versions/
 ├── src/sentinel/
 │   ├── api/
 │   ├── services/
-│   ├── session_access.py
 │   ├── config.py
 │   ├── db.py
 │   ├── main.py
 │   ├── models.py
 │   ├── security.py
 │   └── session_access.py
-├── agent/                     # Windows service, later phase
+├── src/sentinel_agent/
+│   ├── cli.py
+│   ├── collector.py
+│   ├── config.py
+│   ├── eventlog.py
+│   ├── service.py
+│   ├── state.py
+│   └── transport.py
 ├── frontend/                  # React/TypeScript SOC UI, later phase
 └── tests/
     ├── test_audit_chain.py
+    ├── test_agent.py
     ├── test_dlp.py
     └── test_security.py
 ```
 
-The agent and frontend directories are intentionally not represented as implemented software yet. They are future modules in the architecture and roadmap.
+The initial Windows agent is implemented under `src/sentinel_agent/`; managed enrollment and signed update support remain future work. The React frontend is still a future module.
